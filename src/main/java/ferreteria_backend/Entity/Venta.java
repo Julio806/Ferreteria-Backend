@@ -31,9 +31,17 @@ public class Venta {
     @Column(nullable = false, unique = true, length = 30)
     private String folio;
 
+    // La relación puede quedar vacía si se elimina al usuario.
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "usuario_id", nullable = false)
+    @JoinColumn(name = "usuario_id", nullable = true)
     private Usuario usuario;
+
+    // Datos históricos del vendedor.
+    @Column(name = "vendedor_nombre", length = 150)
+    private String vendedorNombre;
+
+    @Column(name = "vendedor_username", length = 100)
+    private String vendedorUsername;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal subtotal;
