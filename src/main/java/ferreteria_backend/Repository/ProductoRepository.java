@@ -32,4 +32,14 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
             AND p.stock <= p.stockMinimo
             """)
     List<Producto> findProductosConStockBajo();
-}
+
+@Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM Producto p
+    WHERE p.categoria.id = :categoriaId
+    """)
+boolean existeProductoPorCategoria(
+        @org.springframework.data.repository.query.Param("categoriaId")
+        Long categoriaId
+);
+    }
