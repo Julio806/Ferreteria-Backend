@@ -1,3 +1,4 @@
+
 package ferreteria_backend.Controller;
 
 import ferreteria_backend.Dto.Request.UsuarioRequest;
@@ -6,10 +7,13 @@ import ferreteria_backend.Dto.Response.UsuarioResponse;
 import ferreteria_backend.Entity.Rol;
 import ferreteria_backend.Entity.Usuario;
 import ferreteria_backend.Service.UsuarioService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -21,6 +25,26 @@ public class UsuarioController {
 
     public UsuarioController(UsuarioService usuarioService) {
         this.usuarioService = usuarioService;
+    }
+
+    // ==========================================
+    // IDENTIFICAR CUENTA PRINCIPAL
+    // ==========================================
+
+    private boolean esCuentaPrincipal(Usuario usuario) {
+        return usuario.getUsername() != null
+                && usuario.getUsername()
+                .trim()
+                .equalsIgnoreCase("admin");
+    }
+
+    private void protegerCuentaPrincipal(Usuario usuario) {
+        if (esCuentaPrincipal(usuario)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La cuenta principal no puede desactivarse ni eliminarse."
+            );
+        }
     }
 
     // ==========================================
@@ -50,9 +74,7 @@ public class UsuarioController {
 
         Usuario usuario = usuarioService.obtenerPorId(id);
 
-        return ResponseEntity.ok(
-                convertirAResponse(usuario)
-        );
+        return ResponseEntity.ok(convertirAResponse(usuario));
     }
 
     // ==========================================
@@ -86,6 +108,7 @@ public class UsuarioController {
         usuario.setUsername(request.getUsername());
         usuario.setEmail(request.getEmail());
         usuario.setPassword(request.getPassword());
+
         usuario.setActivo(
                 request.getActivo() != null
                         ? request.getActivo()
@@ -114,16 +137,41 @@ public class UsuarioController {
             @Valid @RequestBody UsuarioRequest request
     ) {
 
+        Usuario existente = usuarioService.obtenerPorId(id);
+
+        boolean cuentaPrincipal = esCuentaPrincipal(existente);
+
         Usuario usuario = new Usuario();
 
         usuario.setNombre(request.getNombre());
-        usuario.setUsername(request.getUsername());
+
+        // Conservar username de la cuenta principal.
+        usuario.setUsername(
+                cuentaPrincipal
+                        ? existente.getUsername()
+                        : request.getUsername()
+        );
+
         usuario.setEmail(request.getEmail());
+
+        // El servicio debe conservar la contraseña anterior
+        // cuando el valor recibido sea null o vacío.
         usuario.setPassword(request.getPassword());
-        usuario.setActivo(request.getActivo());
+
+        // La cuenta principal siempre permanece activa.
+        usuario.setActivo(
+                cuentaPrincipal
+                        ? true
+                        : request.getActivo()
+        );
 
         Rol rol = new Rol();
-        rol.setId(request.getRolId());
+
+        rol.setId(
+                cuentaPrincipal
+                        ? existente.getRol().getId()
+                        : request.getRolId()
+        );
 
         usuario.setRol(rol);
 
@@ -145,6 +193,10 @@ public class UsuarioController {
             @RequestParam Boolean activo
     ) {
 
+        Usuario usuario = usuarioService.obtenerPorId(id);
+
+        protegerCuentaPrincipal(usuario);
+
         usuarioService.cambiarEstado(id, activo);
 
         return ResponseEntity.noContent().build();
@@ -159,13 +211,17 @@ public class UsuarioController {
             @PathVariable Long id
     ) {
 
+        Usuario usuario = usuarioService.obtenerPorId(id);
+
+        protegerCuentaPrincipal(usuario);
+
         usuarioService.eliminar(id);
 
         return ResponseEntity.noContent().build();
     }
 
     // ==========================================
-    // CONVERTIR ENTITY → RESPONSE
+    // CONVERTIR ENTITY A RESPONSE
     // ==========================================
 
     private UsuarioResponse convertirAResponse(
