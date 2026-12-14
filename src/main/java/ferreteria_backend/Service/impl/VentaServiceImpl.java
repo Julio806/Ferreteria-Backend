@@ -95,6 +95,9 @@ public class VentaServiceImpl implements VentaService {
 
         venta.setUsuario(usuario);
 
+        venta.setVendedorNombre(usuario.getNombre());
+        venta.setVendedorUsername(usuario.getUsername());
+
         venta.setFolio(generarFolio());
 
         venta.setMetodoPago(
@@ -440,15 +443,25 @@ public class VentaServiceImpl implements VentaService {
         response.setFolio(venta.getFolio());
 
         response.setUsuarioId(
-                venta.getUsuario().getId()
+                venta.getUsuario() != null
+                        ? venta.getUsuario().getId()
+                        : null
         );
 
         response.setUsuarioNombre(
-                venta.getUsuario().getNombre()
+                venta.getVendedorNombre() != null
+                        ? venta.getVendedorNombre()
+                        : venta.getUsuario() != null
+                        ? venta.getUsuario().getNombre()
+                        : "Vendedor no registrado"
         );
 
         response.setUsername(
-                venta.getUsuario().getUsername()
+                venta.getVendedorUsername() != null
+                        ? venta.getVendedorUsername()
+                        : venta.getUsuario() != null
+                        ? venta.getUsuario().getUsername()
+                        : "Usuario eliminado"
         );
 
         response.setSubtotal(
