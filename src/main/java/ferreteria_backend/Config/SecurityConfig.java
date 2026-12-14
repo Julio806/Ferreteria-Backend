@@ -1,6 +1,7 @@
 
 package ferreteria_backend.Config;
 
+import ferreteria_backend.Security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -56,56 +57,56 @@ public class SecurityConfig {
             throws Exception {
 
         http
-            // Configuración CORS para el frontend de producción.
-            .cors(cors ->
-                cors.configurationSource(corsConfigurationSource)
-            )
+                // Configuración CORS para el frontend de producción.
+                .cors(cors ->
+                        cors.configurationSource(corsConfigurationSource)
+                )
 
-            // JWT: no utilizamos sesiones ni CSRF.
-            .csrf(csrf -> csrf.disable())
+                // JWT: no utilizamos sesiones ni CSRF.
+                .csrf(csrf -> csrf.disable())
 
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
 
-            // Permisos de acceso.
-            .authorizeHttpRequests(auth -> auth
+                // Permisos de acceso.
+                .authorizeHttpRequests(auth -> auth
 
-                // Permitir solicitudes OPTIONS (preflight de CORS).
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // Permitir solicitudes OPTIONS (preflight de CORS).
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Autenticación pública: login y demás endpoints de auth.
-                .requestMatchers("/api/auth/**").permitAll()
+                        // Autenticación pública: login y demás endpoints de auth.
+                        .requestMatchers("/api/auth/**").permitAll()
 
-                // Solo administradores.
-                .requestMatchers(
-                    "/api/usuarios/**",
-                    "/api/roles/**",
-                    "/api/compras/**",
-                    "/api/reportes/**"
-                ).hasRole("ADMIN")
+                        // Solo administradores.
+                        .requestMatchers(
+                                "/api/usuarios/**",
+                                "/api/roles/**",
+                                "/api/compras/**",
+                                "/api/reportes/**"
+                        ).hasRole("ADMIN")
 
-                // Administradores y vendedores.
-                .requestMatchers(
-                    "/api/productos/**",
-                    "/api/categorias/**",
-                    "/api/ventas/**",
-                    "/api/dashboard/**"
-                ).hasAnyRole("ADMIN", "VENDEDOR")
+                        // Administradores y vendedores.
+                        .requestMatchers(
+                                "/api/productos/**",
+                                "/api/categorias/**",
+                                "/api/ventas/**",
+                                "/api/dashboard/**"
+                        ).hasAnyRole("ADMIN", "VENDEDOR")
 
-                // Cualquier otra ruta requiere autenticación.
-                .anyRequest().authenticated()
-            )
+                        // Cualquier otra ruta requiere autenticación.
+                        .anyRequest().authenticated()
+                )
 
-            // Deshabilitar autenticación por formulario y HTTP Basic.
-            .formLogin(form -> form.disable())
-            .httpBasic(basic -> basic.disable())
+                // Deshabilitar autenticación por formulario y HTTP Basic.
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
 
-            // Agregar filtro JWT antes del filtro de autenticación.
-            .addFilterBefore(
-                jwtAuthenticationFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
+                // Agregar filtro JWT antes del filtro de autenticación.
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                );
 
         return http.build();
     }
