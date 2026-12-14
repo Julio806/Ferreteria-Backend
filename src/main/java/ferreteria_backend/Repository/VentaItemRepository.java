@@ -1,3 +1,4 @@
+
 package ferreteria_backend.Repository;
 
 import ferreteria_backend.Entity.Venta;
@@ -19,4 +20,7 @@ public interface VentaItemRepository
             LocalDateTime fin,
             Venta.EstadoVenta estado
     );
+
+    // Verifica si un producto está relacionado con alguna venta
+    boolean existsByProducto_Id(Long productoId);
 }
