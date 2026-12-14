@@ -6,7 +6,9 @@ import ferreteria_backend.Entity.Producto;
 import ferreteria_backend.Exception.ResourceNotFoundException;
 import ferreteria_backend.Repository.CategoriaRepository;
 import ferreteria_backend.Repository.ProductoRepository;
+import ferreteria_backend.Repository.VentaItemRepository;
 import ferreteria_backend.Service.ProductoService;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,13 +20,16 @@ public class ProductoServiceImpl implements ProductoService {
 
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final VentaItemRepository ventaItemRepository;
 
     public ProductoServiceImpl(
             ProductoRepository productoRepository,
-            CategoriaRepository categoriaRepository
+            CategoriaRepository categoriaRepository,
+            VentaItemRepository ventaItemRepository
     ) {
         this.productoRepository = productoRepository;
         this.categoriaRepository = categoriaRepository;
+        this.ventaItemRepository = ventaItemRepository;
     }
 
     // ==========================================
@@ -360,7 +365,7 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     // ==========================================
-    // ELIMINAR
+    // ELIMINAR PRODUCTO FÍSICAMENTE
     // ==========================================
 
     @Override
@@ -368,8 +373,21 @@ public class ProductoServiceImpl implements ProductoService {
 
         Producto producto = obtenerPorId(id);
 
-        producto.setActivo(false);
+        // Comprobar si el producto tiene ventas asociadas
+        boolean tieneVentas =
+                ventaItemRepository.existsByProducto_Id(id);
 
-        productoRepository.save(producto);
+        if (tieneVentas) {
+
+            throw new RuntimeException(
+                    "No se puede eliminar el producto "
+                            + producto.getNombre()
+                            + " porque forma parte del historial de ventas."
+            );
+        }
+
+        // Eliminar físicamente de la base de datos
+        productoRepository.delete(producto);
+        productoRepository.flush();
     }
 }
