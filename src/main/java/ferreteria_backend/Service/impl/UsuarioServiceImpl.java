@@ -1,13 +1,17 @@
+
 package ferreteria_backend.Service.impl;
 
 import ferreteria_backend.Entity.Rol;
 import ferreteria_backend.Entity.Usuario;
+import ferreteria_backend.Entity.Venta;
 import ferreteria_backend.Exception.ResourceNotFoundException;
 import ferreteria_backend.Repository.RolRepository;
 import ferreteria_backend.Repository.UsuarioRepository;
+import ferreteria_backend.Repository.VentaRepository;
 import ferreteria_backend.Service.UsuarioService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -16,16 +20,19 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
+    private final VentaRepository ventaRepository;
     private final PasswordEncoder passwordEncoder;
 
     public UsuarioServiceImpl(
             UsuarioRepository usuarioRepository,
             RolRepository rolRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            VentaRepository ventaRepository
     ) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
+        this.ventaRepository = ventaRepository;
     }
 
     // ==========================================
@@ -35,13 +42,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Override
     public Usuario crear(Usuario usuario) {
 
-        // ==========================================
-        // VALIDAR DATOS
-        // ==========================================
-
         if (usuario.getNombre() == null
                 || usuario.getNombre().isBlank()) {
-
             throw new RuntimeException(
                     "El nombre es obligatorio"
             );
@@ -49,7 +51,6 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         if (usuario.getUsername() == null
                 || usuario.getUsername().isBlank()) {
-
             throw new RuntimeException(
                     "El username es obligatorio"
             );
@@ -57,7 +58,6 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         if (usuario.getEmail() == null
                 || usuario.getEmail().isBlank()) {
-
             throw new RuntimeException(
                     "El email es obligatorio"
             );
@@ -65,103 +65,67 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         if (usuario.getPassword() == null
                 || usuario.getPassword().isBlank()) {
-
             throw new RuntimeException(
                     "La contraseña es obligatoria"
             );
         }
 
-        // ==========================================
         // VALIDAR USERNAME
-        // ==========================================
 
-        String username =
-                usuario.getUsername().trim();
+        String username = usuario.getUsername().trim();
 
         if (usuarioRepository.existsByUsername(username)) {
-
             throw new RuntimeException(
                     "Ya existe un usuario con el username: "
                             + username
             );
         }
 
-        // ==========================================
         // VALIDAR EMAIL
-        // ==========================================
 
-        String email =
-                usuario.getEmail().trim();
+        String email = usuario.getEmail().trim();
 
         if (usuarioRepository.existsByEmail(email)) {
-
             throw new RuntimeException(
                     "Ya existe un usuario con el email: "
                             + email
             );
         }
 
-        // ==========================================
         // VALIDAR ROL
-        // ==========================================
 
         if (usuario.getRol() == null
                 || usuario.getRol().getId() == null) {
-
             throw new RuntimeException(
                     "El usuario debe tener un rol"
             );
         }
 
-        Long rolId =
-                usuario.getRol().getId();
+        Long rolId = usuario.getRol().getId();
 
-        Rol rol =
-                rolRepository.findById(rolId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "No se encontró el rol con ID: "
-                                                + rolId
-                                )
-                        );
+        Rol rol = rolRepository.findById(rolId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "No se encontró el rol con ID: "
+                                        + rolId
+                        )
+                );
 
-        // ==========================================
         // CONFIGURAR USUARIO
-        // ==========================================
 
-        usuario.setNombre(
-                usuario.getNombre().trim()
-        );
+        usuario.setNombre(usuario.getNombre().trim());
+        usuario.setUsername(username);
+        usuario.setEmail(email);
+        usuario.setRol(rol);
+        usuario.setActivo(true);
 
-        usuario.setUsername(
-                username
-        );
-
-        usuario.setEmail(
-                email
-        );
-
-        usuario.setRol(
-                rol
-        );
-
-        usuario.setActivo(
-                true
-        );
-
-        // ==========================================
         // ENCRIPTAR PASSWORD
-        // ==========================================
 
         usuario.setPassword(
-                passwordEncoder.encode(
-                        usuario.getPassword()
-                )
+                passwordEncoder.encode(usuario.getPassword())
         );
 
-        return usuarioRepository.save(
-                usuario
-        );
+        return usuarioRepository.save(usuario);
     }
 
     // ==========================================
@@ -185,9 +149,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     // ==========================================
 
     @Override
-    public Usuario obtenerPorUsername(
-            String username
-    ) {
+    public Usuario obtenerPorUsername(String username) {
 
         return usuarioRepository.findByUsername(username)
                 .orElseThrow(() ->
@@ -203,9 +165,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     // ==========================================
 
     @Override
-    public Usuario obtenerPorEmail(
-            String email
-    ) {
+    public Usuario obtenerPorEmail(String email) {
 
         return usuarioRepository.findByEmail(email)
                 .orElseThrow(() ->
@@ -236,9 +196,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuarioRepository.findAll()
                 .stream()
                 .filter(usuario ->
-                        Boolean.TRUE.equals(
-                                usuario.getActivo()
-                        )
+                        Boolean.TRUE.equals(usuario.getActivo())
                 )
                 .toList();
     }
@@ -248,134 +206,91 @@ public class UsuarioServiceImpl implements UsuarioService {
     // ==========================================
 
     @Override
-    public Usuario actualizar(
-            Long id,
-            Usuario usuario
-    ) {
+    public Usuario actualizar(Long id, Usuario usuario) {
 
-        Usuario usuarioExistente =
-                obtenerPorId(id);
+        Usuario usuarioExistente = obtenerPorId(id);
 
-        // ==========================================
         // VALIDAR USERNAME
-        // ==========================================
 
         if (usuario.getUsername() == null
                 || usuario.getUsername().isBlank()) {
-
             throw new RuntimeException(
                     "El username es obligatorio"
             );
         }
 
-        String username =
-                usuario.getUsername().trim();
+        String username = usuario.getUsername().trim();
 
         if (!usuarioExistente.getUsername()
                 .equalsIgnoreCase(username)
-                && usuarioRepository
-                .existsByUsername(username)) {
-
+                && usuarioRepository.existsByUsername(username)) {
             throw new RuntimeException(
                     "Ya existe un usuario con el username: "
                             + username
             );
         }
 
-        // ==========================================
         // VALIDAR EMAIL
-        // ==========================================
 
         if (usuario.getEmail() == null
                 || usuario.getEmail().isBlank()) {
-
             throw new RuntimeException(
                     "El email es obligatorio"
             );
         }
 
-        String email =
-                usuario.getEmail().trim();
+        String email = usuario.getEmail().trim();
 
         if (!usuarioExistente.getEmail()
                 .equalsIgnoreCase(email)
-                && usuarioRepository
-                .existsByEmail(email)) {
-
+                && usuarioRepository.existsByEmail(email)) {
             throw new RuntimeException(
                     "Ya existe un usuario con el email: "
                             + email
             );
         }
 
-        // ==========================================
         // VALIDAR ROL
-        // ==========================================
 
         if (usuario.getRol() == null
                 || usuario.getRol().getId() == null) {
-
             throw new RuntimeException(
                     "El usuario debe tener un rol"
             );
         }
 
-        Long rolId =
-                usuario.getRol().getId();
+        Long rolId = usuario.getRol().getId();
 
-        Rol rol =
-                rolRepository.findById(rolId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "No se encontró el rol con ID: "
-                                                + rolId
-                                )
-                        );
+        Rol rol = rolRepository.findById(rolId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "No se encontró el rol con ID: "
+                                        + rolId
+                        )
+                );
 
-        // ==========================================
         // ACTUALIZAR DATOS
-        // ==========================================
 
-        usuarioExistente.setNombre(
-                usuario.getNombre().trim()
-        );
-
-        usuarioExistente.setUsername(
-                username
-        );
-
-        usuarioExistente.setEmail(
-                email
-        );
-
-        usuarioExistente.setRol(
-                rol
-        );
+        usuarioExistente.setNombre(usuario.getNombre().trim());
+        usuarioExistente.setUsername(username);
+        usuarioExistente.setEmail(email);
+        usuarioExistente.setRol(rol);
 
         if (usuario.getActivo() != null) {
-
-            usuarioExistente.setActivo(
-                    usuario.getActivo()
-            );
+            usuarioExistente.setActivo(usuario.getActivo());
         }
 
-        // ==========================================
         // PASSWORD
-        // ==========================================
 
         if (usuario.getPassword() != null
                 && !usuario.getPassword().isBlank()) {
 
             usuarioExistente.setPassword(
-                    passwordEncoder.encode(
-                            usuario.getPassword()
-                    )
+                    passwordEncoder.encode(usuario.getPassword())
             );
         }
 
-        return usuarioRepository.save(
-                usuarioExistente
-        );
+        return usuarioRepository.save(usuarioExistente);
     }
 
     // ==========================================
@@ -383,39 +298,75 @@ public class UsuarioServiceImpl implements UsuarioService {
     // ==========================================
 
     @Override
-    public void cambiarEstado(
-            Long id,
-            Boolean activo
-    ) {
+    public void cambiarEstado(Long id, Boolean activo) {
 
-        Usuario usuario =
-                obtenerPorId(id);
+        Usuario usuario = obtenerPorId(id);
 
-        usuario.setActivo(
-                activo
-        );
+        // PROTEGER CUENTA PRINCIPAL
 
-        usuarioRepository.save(
-                usuario
-        );
+        if (usuario.getUsername() != null
+                && "admin".equalsIgnoreCase(
+                usuario.getUsername().trim()
+        )
+                && !Boolean.TRUE.equals(activo)) {
+
+            throw new RuntimeException(
+                    "La cuenta principal no puede desactivarse."
+            );
+        }
+
+        usuario.setActivo(activo);
+
+        usuarioRepository.save(usuario);
     }
 
     // ==========================================
-    // ELIMINAR / DESACTIVAR
+    // ELIMINAR USUARIO CONSERVANDO VENTAS
     // ==========================================
 
     @Override
+    @Transactional
     public void eliminar(Long id) {
 
-        Usuario usuario =
-                obtenerPorId(id);
+        Usuario usuario = obtenerPorId(id);
 
-        usuario.setActivo(
-                false
-        );
+        // PROTEGER ADMINISTRADOR PRINCIPAL
 
-        usuarioRepository.save(
-                usuario
-        );
+        if (usuario.getUsername() != null
+                && "admin".equalsIgnoreCase(
+                usuario.getUsername().trim()
+        )) {
+
+            throw new RuntimeException(
+                    "La cuenta principal no puede eliminarse."
+            );
+        }
+
+        // BUSCAR VENTAS DEL USUARIO
+
+        List<Venta> ventas =
+                ventaRepository.findByUsuarioId(id);
+
+        // CONSERVAR INFORMACIÓN HISTÓRICA
+
+        for (Venta venta : ventas) {
+
+            venta.setVendedorNombre(usuario.getNombre());
+            venta.setVendedorUsername(usuario.getUsername());
+
+            // DESVINCULAR USUARIO SIN ELIMINAR LA VENTA
+
+            venta.setUsuario(null);
+        }
+
+        // GUARDAR VENTAS ACTUALIZADAS
+
+        if (!ventas.isEmpty()) {
+            ventaRepository.saveAll(ventas);
+        }
+
+        // ELIMINAR CUENTA DEL USUARIO
+
+        usuarioRepository.delete(usuario);
     }
 }
