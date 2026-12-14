@@ -1,10 +1,16 @@
+
 package ferreteria_backend.Service.impl;
 
 import ferreteria_backend.Entity.Categoria;
 import ferreteria_backend.Exception.ResourceNotFoundException;
 import ferreteria_backend.Repository.CategoriaRepository;
+import ferreteria_backend.Repository.ProductoRepository;
 import ferreteria_backend.Service.CategoriaService;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -12,11 +18,14 @@ import java.util.List;
 public class CategoriaServiceImpl implements CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
+    private final ProductoRepository productoRepository;
 
     public CategoriaServiceImpl(
-            CategoriaRepository categoriaRepository
+            CategoriaRepository categoriaRepository,
+            ProductoRepository productoRepository
     ) {
         this.categoriaRepository = categoriaRepository;
+        this.productoRepository = productoRepository;
     }
 
     // ==========================================
@@ -29,7 +38,6 @@ public class CategoriaServiceImpl implements CategoriaService {
         if (categoriaRepository.existsByNombreIgnoreCase(
                 categoria.getNombre()
         )) {
-
             throw new RuntimeException(
                     "Ya existe una categoría con el nombre: "
                             + categoria.getNombre()
@@ -51,8 +59,7 @@ public class CategoriaServiceImpl implements CategoriaService {
         return categoriaRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
-                                "No se encontró la categoría con ID: "
-                                        + id
+                                "No se encontró la categoría con ID: " + id
                         )
                 );
     }
@@ -63,7 +70,6 @@ public class CategoriaServiceImpl implements CategoriaService {
 
     @Override
     public List<Categoria> obtenerTodas() {
-
         return categoriaRepository.findAll();
     }
 
@@ -73,7 +79,6 @@ public class CategoriaServiceImpl implements CategoriaService {
 
     @Override
     public List<Categoria> obtenerActivas() {
-
         return categoriaRepository.findByActivoTrue();
     }
 
@@ -82,16 +87,11 @@ public class CategoriaServiceImpl implements CategoriaService {
     // ==========================================
 
     @Override
-    public Categoria actualizar(
-            Long id,
-            Categoria categoria
-    ) {
+    public Categoria actualizar(Long id, Categoria categoria) {
 
-        Categoria categoriaExistente =
-                obtenerPorId(id);
+        Categoria existente = obtenerPorId(id);
 
-        if (!categoriaExistente.getNombre()
-                .equalsIgnoreCase(categoria.getNombre())
+        if (!existente.getNombre().equalsIgnoreCase(categoria.getNombre())
                 && categoriaRepository.existsByNombreIgnoreCase(
                 categoria.getNombre()
         )) {
@@ -102,38 +102,43 @@ public class CategoriaServiceImpl implements CategoriaService {
             );
         }
 
-        categoriaExistente.setNombre(
-                categoria.getNombre()
-        );
-
-        categoriaExistente.setDescripcion(
-                categoria.getDescripcion()
-        );
+        existente.setNombre(categoria.getNombre());
+        existente.setDescripcion(categoria.getDescripcion());
 
         if (categoria.getActivo() != null) {
-
-            categoriaExistente.setActivo(
-                    categoria.getActivo()
-            );
+            existente.setActivo(categoria.getActivo());
         }
 
-        return categoriaRepository.save(
-                categoriaExistente
-        );
+        return categoriaRepository.save(existente);
     }
 
     // ==========================================
-    // ELIMINAR / DESACTIVAR
+    // ELIMINAR DEFINITIVAMENTE
     // ==========================================
 
     @Override
+    @Transactional
     public void eliminar(Long id) {
 
-        Categoria categoria =
-                obtenerPorId(id);
+        Categoria categoria = obtenerPorId(id);
 
-        categoria.setActivo(false);
+        // Comprobar si existen productos asociados.
+        boolean tieneProductos =
+                productoRepository.existeProductoPorCategoria(id);
 
-        categoriaRepository.save(categoria);
+        if (tieneProductos) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede eliminar la categoría \""
+                            + categoria.getNombre()
+                            + "\" porque tiene productos asociados. "
+                            + "Reasigna esos productos a otra categoría "
+                            + "antes de eliminarla."
+            );
+        }
+
+        // Eliminar definitivamente si no tiene productos.
+        categoriaRepository.delete(categoria);
     }
 }
